@@ -409,7 +409,7 @@ class Mesh{
   for(let j=0;j<N;j++)for(let k=0;k<seg;k++){const p=base+j*(seg+1)+k,q=p+seg+1;this.i.push(p,p+1,q+1,p,q+1,q)}
   if(caps)for(const[c,r,n]of[[a,r0,mul(w,-1)],[b,r1,w]]){const cm=m===BARK||m===BIRCH?END:m,ci=this.vert(c,n,.5,.5,col,cm),s=this.n;for(let k=0;k<=seg;k++){const an=k/seg*Math.PI*2,cs=Math.cos(an),sn=Math.sin(an);this.vert(add(c,add(mul(u,cs*r),mul(v,sn*r))),n,.5+cs*.47,.5+sn*.47,col,cm)}for(let k=0;k<seg;k++)this.i.push(ci,s+k,s+k+1)}}
  rock(c,sx,sy,sz,col,m=STONE,det=8){const base=this.n,o=rr(0,50),R=det,S=det+2,pts=[];
-  for(let j=0;j<=R;j++){const th=j/R*Math.PI;for(let k=0;k<=S;k++){const ph=k/S*Math.PI*2,d=[Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph)];const n=.78+.45*vn(d[0]*2+o+d[2]*1.3,d[1]*2+d[2]+o,0,0);const b=a=>Math.sign(a)*Math.pow(Math.abs(a),.7);pts.push([c[0]+b(d[0])*sx*n,c[1]+b(d[1])*sy*n,c[2]+b(d[2])*sz*n,d])}}
+  for(let j=0;j<=R;j++){const th=j/R*Math.PI;for(let k=0;k<=S;k++){const ph=k/S*Math.PI*2,d=[Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph)];const sk=col===SKINC,n=sk?1:.78+.45*vn(d[0]*2+o+d[2]*1.3,d[1]*2+d[2]+o,0,0);const b=a=>Math.sign(a)*Math.pow(Math.abs(a),sk?1:.7);pts.push([c[0]+b(d[0])*sx*n,c[1]+b(d[1])*sy*n,c[2]+b(d[2])*sz*n,d])}}
   pts.forEach((p,i)=>{const j=Math.floor(i/(S+1)),k=i%(S+1);this.vert(p,norm([p[3][0]/sx,p[3][1]/sy,p[3][2]/sz]),o+k/S*(sx+sz)*1.6,j/R*sy*3,col,m)});
   for(let j=0;j<R;j++)for(let k=0;k<S;k++){const p=base+j*(S+1)+k,q=p+S+1;this.i.push(p,p+1,q+1,p,q+1,q)}}
  upload(inst){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.v),gl.STATIC_DRAW);
@@ -798,7 +798,7 @@ void main(){ // light edge smoothing
  vec3 L=vec3(.3,.6,.1);float lm=dot(m,L),mn=min(lm,min(min(dot(n,L),dot(s,L)),min(dot(e,L),dot(w,L)))),mx=max(lm,max(max(dot(n,L),dot(s,L)),max(dot(e,L),dot(w,L))));
  vec3 c=mix(m,(n+s+e+w)*.25,smoothstep(.15,.7,(mx-mn)/(mx+.05))*.55);
  c+=(texture(uB,v).rgb*.6+texture(uC,v).rgb*.9)*uBloom;
- c=aces(c*uExp);c=pow(c,vec3(1./2.2));vec2 d=v-.5;c*=1.-dot(d,d)*.45;
+ c=aces(c*uExp);c=pow(c,vec3(1./2.2));float g=dot(c,L);c=mix(vec3(g),c,1.12);c=mix(c,c*c*(3.-2.*c),.35);c*=mix(vec3(.93,1.,1.08),vec3(1.07,1.01,.92),smoothstep(.15,.75,g));vec2 d=v-.5;c*=1.-dot(d,d)*.6;
  c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;o=vec4(c,1);}`;
 function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
@@ -1549,7 +1549,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&G.on)toggleBag()})
 
 /* ---------- models: hands, tools, furniture ---------- */
 const SKINC=[.93,.66,.5],SLEEVE=[.62,.17,.13],STEEL=[.76,.8,.86],EDGE=[.9,.93,.97],CORK=[.83,.62,.38],IRON=[.2,.21,.23];
-function chain(m,pts,r,col,mat=PLAIN){for(let i=0;i<pts.length-1;i++){m.tube(pts[i],pts[i+1],r*(1-i*.08),r*(1-(i+1)*.08),mat,col,12,false);m.rock(pts[i+1],r*(1-(i+1)*.08),r*(1-(i+1)*.08),r*(1-(i+1)*.08),col,mat,9)}}
+function chain(m,pts,r,col,mat=PLAIN){for(let i=0;i<pts.length-1;i++){m.tube(pts[i],pts[i+1],r*(1-i*.08),r*(1-(i+1)*.08),mat,col,20,false);m.rock(pts[i+1],r*(1-(i+1)*.08),r*(1-(i+1)*.08),r*(1-(i+1)*.08),col,mat,14)}}
 // a right hand closed round a grip that runs along +Y through the origin
 function digits(m,R,c){
  const W=[R+.004,-.022,.03];m.rock(W,.024,.028,.022,SKINC,PLAIN,12);
@@ -1887,7 +1887,7 @@ function start(_,saved){
   if(hud3d)hud3d(proj);
   };
   if(!xrf){renderEye(view,proj,eye,null);requestAnimationFrame(frame);return}
-  const layer=XR.s.renderState.baseLayer;vrPanel();
+  const layer=XR.s.renderState.baseLayer;try{layer.fixedFoveation=1}catch(e){}vrPanel();
   const rig=XR.rig=mmul(xf(eye[0],eye[1],eye[2]),xf(0,0,0,0,XR.turn,0));
   if(XR.aim){if(!XR.sf){XR.sf=gl.createFramebuffer();XR.st=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,XR.st);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,768,768,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.bindFramebuffer(gl.FRAMEBUFFER,XR.sf);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,XR.st,0)}
    const c=mmul(mmul(rig,XR.lens),xf(0,0,-.7));XR.noHands=true;renderEye(inv(c),persp(.14,1,.3,300),[c[12],c[13],c[14]],{f:XR.sf,x:0,y:0,w:768,h:768});XR.noHands=false}
@@ -1907,11 +1907,11 @@ function start(_,saved){
  function vrHands(time){
   if(!GM.hands.curl)GM.hands.curl={right:[0,1,2,3,4].map(i=>bareHand(false,i/4)),left:[0,1,2,3,4].map(i=>bareHand(true,i/4))};
   const k=held(),sw=G.swing>0?Math.sin((1-G.swing/.5)*Math.PI):0;
-  let item=null;for(const side of['right','left']){const h=XR.hands[side];if(!h)continue;
+  let item=null;const main=k==='rod'?'left':'right',off=main==='left'?'right':'left';for(const side of[main,off]){const h=XR.hands[side];if(!h)continue;
    const grip=mmul(XR.rig,h.grip),ray=mmul(XR.rig,h.ray),pos=[grip[12],grip[13],grip[14]];
    const at=m=>{const o=new Float32Array(m);o[12]=pos[0];o[13]=pos[1];o[14]=pos[2];return o};
    let mesh=GM.hands.curl[side][Math.round(((XR.sq||{})[side]||0)*4)],world=mmul(grip,xf(0,0,0,-Math.PI/2)),wr=[side==='left'?-.032:.032,-.022,.028];
-   if(side==='right'&&k){mesh=GM.hands[k];wr=[.036,-.022,.028];
+   if(side===main&&k){mesh=GM.hands[k];wr=[main==='left'?-.036:.036,-.022,.028];
     if(k==='rifle'){world=mmul(at(ray),xf(0,.05,-.04+sw*.05,sw*.2));wr=[.02,-.05,.06]}
     else if(k==='bucket'){mesh=GM.hands[G.full?'bucketFull':'bucket'];world=xf(pos[0],pos[1],pos[2],0,Math.atan2(ray[8],ray[10]),0);wr=[.022,.025,.028]}
     else if(k==='spear')world=mmul(at(ray),xf(0,0,-sw*.4,-Math.PI/2));
@@ -1919,13 +1919,16 @@ function start(_,saved){
      if(k==='axe'&&G.busy&&G.busy.chop!=null){const u=(G.busy.dur-G.busy.t)%1;a=u<.55?mix(0,.85,sm(0,.55,u)):u<.72?mix(.85,-1.05,(u-.55)/.17):mix(-1.05,0,sm(.72,1,u))}
      const c=G.cast;if(k==='rod'&&c)a=(c.age<.6?Math.sin(c.age/.6*Math.PI)*.8:0)+(c.bite>0?Math.sin(time*24)*.06+.22:0);
      world=mmul(grip,xf(0,0,0,-Math.PI/2+a))}}
-   if(side==='right'&&k)item=world;
-   if(side==='left'&&item&&XR.clip&&!(G.cast&&G.cast.hooked)){mesh=GM.hands.curl.left[4];wr=[-.032,-.022,.028];world=mmul(item,k==='rifle'?xf(0,-.02,-.24,-Math.PI/2):k==='bucket'?xf(-.07,0,0):xf(0,k==='spear'?.25:-.09,0))}
+   if(side===main&&k){item=world;if(k==='rod')world=mmul(world,new Float32Array([-1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]))}
+   const reelAt=a=>xf(.06+.028*Math.cos(a),-.04+.028*Math.sin(a),0);
+   if(side===off&&item&&k==='rod'&&XR.clip){mesh=GM.hands.curl[off][3];wr=[.032,-.022,.028];world=mmul(item,reelAt(XR.crank||0))}
+   if(side===off&&item&&XR.clip&&k!=='rod'){mesh=GM.hands.curl.left[4];wr=[-.032,-.022,.028];world=mmul(item,k==='rifle'?xf(0,-.02,-.24,-Math.PI/2):k==='bucket'?xf(-.07,0,0):xf(0,k==='spear'?.25:-.09,0))}
    set({uModel:world});draw(mesh);
+   if(side===main&&k==='rod'){const r=mmul(item,xf(.025,-.04,0));for(const q of[r,mmul(item,reelAt(XR.crank||0))]){const z=q===r?.03:.012;set({uModel:new Float32Array([z,0,0,0,0,z,0,0,0,0,z,0,q[12],q[13],q[14],1])});draw(GM.wrist)}}
    const wrist=xform(world,wr),elbow=[wrist[0]+ray[8]*.13,wrist[1]+ray[9]*.13-.035,wrist[2]+ray[10]*.13];
    {const F_=along(elbow,wrist);for(const i of[0,1,2,4,5,6])F_[i]*=.62;set({uModel:F_})}draw(GM.fore);
    set({uModel:new Float32Array([.027,0,0,0,0,.027,0,0,0,0,.027,0,wrist[0],wrist[1],wrist[2],1])});draw(GM.wrist);
-   if(side==='right'&&k==='rod'&&G.cast){const c=G.cast,tip=xform(world,ROD_TIP),end=[c.bx,WATER+(c.bite>0?-.02:.1+Math.sin(time*2)*.015),c.bz],t=Math.min(1,c.age/.6),bob=mix3(tip,end,t),mid=mix3(tip,bob,.5);mid[1]-=c.bite>0?0:.22*t;
+   if(side===main&&k==='rod'&&G.cast){const c=G.cast,tip=xform(world,ROD_TIP),end=[c.bx,WATER+(c.bite>0?-.02:.1+Math.sin(time*2)*.015),c.bz],t=Math.min(1,c.age/.6),bob=mix3(tip,end,t),mid=mix3(tip,bob,.5);mid[1]-=c.bite>0?0:.22*t;
     set({uModel:along(tip,mid)});draw(GM.line);set({uModel:along(mid,bob)});draw(GM.line)}}}
  const shown=e=>e.checkVisibility?e.checkVisibility():!!e.offsetParent;
  function vrItems(){
@@ -1943,31 +1946,36 @@ function start(_,saved){
   XR.sq={};for(const k in pad){const b=pad[k].buttons[1];XR.sq[k]=b?b.value:0}
   const P={};for(const k in XR.hands){const m=XR.hands[k].grip;P[k]=[m[12],m[13],m[14]]}
   const old=XR.last3||{},vel=k=>P[k]&&old[k]?P[k].map((v,i)=>(v-old[k][i])/dt):[0,0,0];XR.last3=P;
-  XR.clip=!!(P.left&&P.right&&held()&&XR.sq.left>.5&&Math.hypot(...P.left.map((v,i)=>v-P.right[i]))<.45);
+  XR.clip=!!(P.left&&P.right&&held()&&(held()==='rod'||XR.sq.left>.5)&&Math.hypot(...P.left.map((v,i)=>v-P.right[i]))<.45);
   XR.aim=false;const rr_=XR.hands.right;if(rr_&&play&&held()==='rifle'){const A=new Float32Array(rr_.ray);A.set(rr_.grip.slice(12,15),12);XR.lens=mmul(A,xf(0,.09,.06));const e=pose.transform.position;XR.aim=Math.hypot(XR.lens[12]-e.x,XR.lens[13]-e.y,XR.lens[14]-e.z)<.3}
   const T=mmul(pose.transform.matrix,new Float32Array([1.2,0,0,0,0,.9,0,0,0,0,1,0,XR.big?0:0,XR.big?-.05:-.62,-1.5,1]));
   XR.pm=XR.pm?XR.pm.map((v,i)=>v+(T[i]-v)*Math.min(1,dt*4)):new Float32Array(T);
+  if(XR.btn&&G.on&&!G.paused&&$('card').hidden&&XR.hands.right){const m=XR.hands.right.grip,d=Math.hypot(...[0,1,2].map(i=>m[12+i]-m[8+i]*.07-XR.btn[i])),on=d<(XR.on?.1:.065);
+   if(on&&!XR.on){toggleBag($('inventory').hidden);XR.sel=0;buzz(pad.right,.7,60)}XR.on=on}
+  const ry=XR.hands.right;if(ry&&XR.pm&&!$('inventory').hidden){const I=inv(XR.pm),a=ry.ray,o=xform(I,[a[12],a[13],a[14]]),q=xform(I,[a[12]-a[8],a[13]-a[9],a[14]-a[10]]),t=o[2]/(o[2]-q[2]);
+   if(t>0){const x=(o[0]+(q[0]-o[0])*t+.5)*1024,y=(.5-o[1]-(q[1]-o[1])*t)*768,n=(XR.tiles||[]).findIndex(c=>x>c[0]&&x<c[0]+170&&y>c[1]&&y<c[1]+170);if(n>=0&&n!==XR.sel){XR.sel=n;buzz(pad.right,.2,20)}}}
   if(!play||!G.on||G.paused||!P.right||!P.left)return;
-  const gap=Math.hypot(...P.left.map((v,i)=>v-P.right[i])),v=vel('right'),sp=Math.hypot(...v),c=G.cast;
+  const gap=Math.hypot(...P.left.map((v,i)=>v-P.right[i])),v=vel(held()==='rod'?'left':'right'),sp=Math.hypot(...v),c=G.cast;
   if(sp<.6)XR.ready=true;
   if(held()==='axe'&&XR.ready&&sp>1.5){const i=treeAhead();if(i>=0){XR.ready=false;
     if(XR.sq.right>.5&&XR.sq.left>.5&&gap<.5){chopHit(i,sp>2.8?2:1);buzz(pad.right,1,90);buzz(pad.left,1,90)}else say('Grip the axe with both hands.',2)}}
   if(!c)return;
-  if(!c.hooked){if(c.bite>0){if(Math.random()<dt*8)buzz(pad.right,.5,60);if(v[1]>1){c.hooked=true;c.prog=0;c.ten=0;c.age=1;c.x0=c.bx;buzz(pad.right,1,200);say('Hooked! Squeeze and circle your left hand to reel.',4)}}return}
-  c.clock=(c.clock||0)+dt;const surge=Math.sin(c.clock*1.9)>.45,lv=vel('left'),rel=Math.hypot(...lv.map((n,i)=>n-v[i])),reeling=XR.sq.left>.5&&gap<.6&&rel>.25;
-  if(surge)buzz(pad.right,.8,40);
+  if(!c.hooked){if(c.bite>0){if(Math.random()<dt*8)buzz(pad.left,.5,60);if(v[1]>1){c.hooked=true;c.prog=0;c.ten=0;c.age=1;c.x0=c.bx;buzz(pad.left,1,200);say('Hooked! Circle your right hand to crank the reel.',4)}}return}
+  c.clock=(c.clock||0)+dt;const surge=Math.sin(c.clock*1.9)>.45,lv=vel('right'),rel=Math.hypot(...lv.map((n,i)=>n-v[i])),reeling=gap<.6&&rel>.25;if(reeling)XR.crank=(XR.crank||0)+rel*dt*14;
+  if(surge)buzz(pad.left,.8,40);
   if(reeling)c.prog+=Math.min(rel,1.5)*dt*.22;else c.prog=Math.max(0,c.prog-dt*(surge?.08:.02));
   c.ten=Math.max(0,c.ten+dt*(surge&&reeling?.8:-.5));c.bx=mix(c.x0,G.x-1,Math.min(1,c.prog));
   if((XR.tip=(XR.tip||0)-dt)<0){XR.tip=.5;say(surge?'It is pulling! STOP reeling':`Reel! ${Math.min(99,Math.round(c.prog*100))}%  Line strain ${Math.round(c.ten*100)}%`,1)}
   if(c.ten>=1){G.cast=null;say('The line snapped!');fishUI()}else if(c.prog>=1){c.need=0;c.bite=1;reel()}}
  function vrWatch(proj,eyeInv){
   const h=XR.hands.left;if(!h||!G.on||!$('card').hidden)return;
-  if(!XR.wc){XR.wc=document.createElement('canvas');XR.wc.width=XR.wc.height=256;XR.wt=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,XR.wt);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)}
-  const M=mmul(h.grip,new Float32Array([0,0,-.095,0,0,-.095,0,0,-1,0,0,0,-.055,0,.09,1])),e=XR.head;
+  if(!XR.wc){XR.wc=document.createElement('canvas');XR.wc.width=256;XR.wc.height=384;XR.wt=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,XR.wt);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)}
+  const M=mmul(h.grip,new Float32Array([0,0,-.095,0,0,-.1425,0,0,-1,0,0,0,-.055,0,.09,1])),e=XR.head;
   if(e&&M[8]*(e.x-M[12])+M[9]*(e.y-M[13])+M[10]*(e.z-M[14])<0)return;
+  const bp=mmul(M,xf(0,-.33,0)),r=XR.hands.right;XR.btn=[bp[12],bp[13],bp[14]];
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,XR.wt);
-  const vals=[['Health',G.health,'#ff6b5e'],['Warmth',G.warm,'#ffab45'],['Food',G.food,'#9fd36e'],['Water',G.water,'#5fc2ff']],sig=vals.map(b=>Math.ceil(b[1])).join();
-  if(sig!==XR.ws){XR.ws=sig;const g=XR.wc.getContext('2d');g.clearRect(0,0,256,256);g.fillStyle='#14100c';g.beginPath();g.arc(128,128,126,0,7);g.fill();g.font='600 22px system-ui';
+  const vals=[['Health',G.health,'#ff6b5e'],['Warmth',G.warm,'#ffab45'],['Food',G.food,'#9fd36e'],['Water',G.water,'#5fc2ff']],open=!$('inventory').hidden,sig=vals.map(b=>Math.ceil(b[1])).join()+open;
+  if(sig!==XR.ws){XR.ws=sig;const g=XR.wc.getContext('2d');g.clearRect(0,0,256,384);g.fillStyle='#14100c';g.beginPath();g.roundRect(2,2,252,380,48);g.fill();g.fillStyle='#ffd9a0';g.beginPath();g.roundRect(20,262,216,96,30);g.fill();g.fillStyle='#1b140a';g.textAlign='center';g.font='700 24px system-ui';g.fillText(open?'Close inventory':'Open inventory',128,318);g.textAlign='left';g.font='600 22px system-ui';
    vals.forEach(([n,v,col],i)=>{const y=52+i*44;g.fillStyle=col;g.fillText(n,40,y+14);g.fillStyle='#3a332b';g.fillRect(126,y,90,16);g.fillStyle=col;g.fillRect(126,y,.9*clamp(v,0,100),16)});
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,XR.wc);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)}
   use(HP,{uVP:mmul(proj,mmul(eyeInv,M)),uA:0});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
@@ -1985,12 +1993,24 @@ function start(_,saved){
    if(!$('fishing').hidden)lines.push($('fishTitle').textContent,$('fishSub').textContent)}
   const start=Math.max(0,XR.sel-6),rows=XR.items.slice(start,start+7).map((b,i)=>[label(b),i+start===XR.sel]);
   const sig=JSON.stringify([lines,rows,list,bars.map(b=>Math.round(b[1]))]);if(sig===XR.sig)return;XR.sig=sig;XR.big=list;
-  cx.clearRect(0,0,1024,768);cx.textAlign='center';cx.textBaseline='middle';
+  cx.clearRect(0,0,1024,768);
+  if(!menu&&!$('inventory').hidden){
+   XR.img=XR.img||{};XR.tiles=[];const n=XR.items.length,top=384-Math.ceil(n/5)*92;
+   const bx=(x,y,w,h,c)=>{cx.fillStyle=c;cx.beginPath();cx.roundRect(x,y,w,h,24);cx.fill()};
+   bx(32,top-100,960,Math.ceil(n/5)*184+180,'rgba(20,16,12,.94)');cx.fillStyle='#ffd9a0';cx.font='600 40px Georgia,serif';cx.fillText('Backpack',512,top-55);
+   XR.items.forEach((b,i)=>{const k=b.dataset.k,x=57+(i%5)*185,y=top+Math.floor(i/5)*184,on=i===XR.sel;XR.tiles[i]=[x,y];
+    bx(x,y,170,170,on?'#ffd9a0':k===G.eq?'#5c4a2c':'#332b22');
+    let im=XR.img[k];if(!im){im=XR.img[k]=new Image();im.onload=()=>XR.sig='';im.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="120" height="120">${ICON[k]}</svg>`)}
+    if(im.complete)cx.drawImage(im,x+35,y+16,100,100);
+    cx.fillStyle=on?'#1b140a':'#f1ece0';cx.font='600 24px system-ui';cx.fillText(label(b),x+85,y+142,155);cx.fillText('x'+count(k),x+138,y+28)});
+   cx.fillStyle='#d9d4c7';cx.font='500 26px system-ui';cx.fillText('Point and pull the trigger',512,top+Math.ceil(n/5)*184+36);
+  }else{cx.textAlign='center';cx.textBaseline='middle';
   const box=(x,y,w,h,c)=>{cx.fillStyle=c;cx.beginPath();cx.roundRect(x,y,w,h,18);cx.fill()};
   const L_=lines.filter(Boolean),H_=L_.length*52+rows.length*68+40;let y=20;
   if(H_>40){box(132,y,760,H_,'rgba(18,22,20,.86)');y+=20}
   L_.forEach((t,i)=>{cx.font=i?'500 30px system-ui':'600 34px Georgia,serif';cx.fillStyle=i?'#d9d4c7':'#ffd9a0';cx.fillText(t,512,y+24,710);y+=52});
   for(const[t,on]of rows){box(172,y,680,58,on?'#ffd9a0':'rgba(255,255,255,.07)');cx.font='600 30px system-ui';cx.fillStyle=on?'#1b140a':'#f1ece0';cx.fillText(t,512,y+30,640);y+=68}
+  }
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,pt);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)}
  function vrDraw(proj,head,eyeInv){
@@ -2032,7 +2052,7 @@ function start(_,saved){
  async function enterVR(){
   if(XR.s)return;
   try{const s=await navigator.xr.requestSession('immersive-vr');await gl.makeXRCompatible();
-   s.updateRenderState({baseLayer:new XRWebGLLayer(s,gl,{antialias:false,framebufferScaleFactor:.8})});
+   s.updateRenderState({baseLayer:new XRWebGLLayer(s,gl,{antialias:false,framebufferScaleFactor:.8})});try{s.renderState.baseLayer&&(s.renderState.baseLayer.fixedFoveation=1)}catch(e){}
    XR.ref=await s.requestReferenceSpace('local');XR.last=NaN;XR.mode='';XR.sig='';G.scope=false;XR.s=s;vrBtn.hidden=true;
    s.addEventListener('end',()=>{G.vr=false;XR.s=null;XR.sig='';stick[0]=stick[1]=0;vrBtn.hidden=false;if(G.on&&$('card').hidden)$('menuBtn').click();last=performance.now();requestAnimationFrame(frame)});
    s.requestAnimationFrame(frame)}catch(e){console.error(e)}
