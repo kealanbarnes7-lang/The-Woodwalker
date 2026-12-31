@@ -989,7 +989,7 @@ function actions(){
  if(G.rail!=null&&near(2.7,5.15,1.3)&&Math.abs(G.z-5.15)>.4)add('Fix porch rail (4 wood)',()=>{if(G.wood<4)return say('You need more wood.');G.wood-=4;G.rail=null;sfx('bang',.7,1.6,true);say('You fixed the porch rail.')});
  if((near(0,2.3,1.1)||near(0,3.6,1.1))&&G.hp[4]>0)add(state.door?'Close door':'Open door',()=>{if(state.door&&Math.abs(G.x)<.6&&G.z>2.55&&G.z<3.45)return say('Step out of the doorway first.');state.door=!state.door});
  if(!G.rod&&near(1.3,2.3,1.2))add('Take fishing pole',()=>{G.rod=true;say('It is in your inventory. Fish from the end of the dock.')});
- if(eq==='axe'){const i=treeAhead();if(i>=0)add('Chop tree (5s)',()=>{G.busy={t:5,dur:5,label:'Chopping',chop:i,done(){const t=TREES[i],d=Math.hypot(t.x-G.x,t.z-G.z)||1;G.felled.push(i);G.fall={i,t:0,dx:(t.x-G.x)/d,dz:(t.z-G.z)/d};G.wood+=4;syncTrees();sfx('splinter',1.2,.7,true);say('Timber! +4 wood')}}})}
+ if(eq==='axe'&&!G.vr){const i=treeAhead();if(i>=0)add('Swing axe',()=>{G.busy={t:1,dur:1,label:'Chopping',chop:i,done(){chopHit(i,1)}}})}
  if(near(2.8,0,1.3))add('Feed the fire (1 wood)',()=>{if(G.wood<1)return say('No wood left. Go chop a tree.');G.wood--;G.fuel=Math.min(G.fuel+50,200);say('The fire crackles.')});
  if(near(2.7,-1.8,1.1))add('Use workbench',openBench);
  if(near(1.15,-2,1.05)){
@@ -1010,8 +1010,13 @@ function cast(){if((G.caught||0)>=FISH_MAX)return;G.cast={wait:2+Math.random()*3
 function fishUI(){const c=G.cast;$('fishing').hidden=!c;if(!c)return;const bite=c.bite>0;$('fishing').classList.toggle('bite',bite);
  $('fishTitle').textContent=bite?'TAP FAST!':'Waiting for a bite\u2026';$('fishSub').textContent=bite?`${Math.min(c.need,Math.ceil(c.pull))} / ${c.need}`:'Watch your bobber';
  $('meterFill').style.width=(bite?clamp(c.pull/c.need,0,1)*100:0)+'%';$('timeFill').style.width=(bite?clamp(c.bite/4.5,0,1)*100:0)+'%'}
+const treeNeed=i=>3+(i*7)%6;
+function chopHit(i,power){const h=(G.hits||(G.hits={}));h[i]=(h[i]||0)+power;sfx('bang',.8,1.8,true);
+ if(h[i]<treeNeed(i))return say(`Chop! ${treeNeed(i)-h[i]} more to fell this tree.`,2);
+ delete h[i];const t=TREES[i],d=Math.hypot(t.x-G.x,t.z-G.z)||1;G.felled.push(i);G.fall={i,t:0,dx:(t.x-G.x)/d,dz:(t.z-G.z)/d};G.wood+=4;syncTrees();sfx('splinter',1.2,.7,true);say('Timber! +4 wood')}
 function reel(){const c=G.cast;if(!G.on||!c||c.bite<=0)return;c.pull++;sfx('step',.25,2.4,true);if(c.pull>=c.need-1){G.fish++;G.caught=(G.caught||0)+1;G.cast=null;sfx('hiss',.5,1.4,true);say(G.caught>=FISH_MAX?'You caught the last fish. The pond is empty.':`You caught a fish! ${FISH_MAX-G.caught} left in the pond.`,4)}fishUI()}
 function stepFish(dt){const c=G.cast;if(!c)return;c.age+=dt;
+ if(c.hooked)c.bite=4.5;
  if(c.bite>0){c.bite-=dt;c.pull=Math.max(0,c.pull-dt*.45);if(c.bite<=0){c.wait=2+Math.random()*3;say('It got away. Keep waiting...')}}
  else if((c.wait-=dt)<=0){c.bite=4.5;c.pull=0;c.need=7+Math.floor(Math.random()*4);sfx('impact',.4,2,true)}
  fishUI()}
@@ -1373,10 +1378,11 @@ function step(dt){if(!G.on||G.paused)return;devTick(dt);stepWild(dt);extraStep(d
  G.clock+=dt;G.msgT-=dt;
  const len=G.night?NIGHT:DAY;
  if(!G.night&&G.clock>len-20&&G.clock-dt<=len-20)say('The sun is setting. Get back to the cabin!',5);
+ if(!G.night&&G.clock>len-45&&G.clock-dt<=len-45)say('45 seconds of light left. Check your wood and fire.',4);
  if(G.clock>=len){G.clock=0;G.night=!G.night;G.mon.on=false;G.mon.wait=6;G.did={};G.roof=0;G.part=null;G.final=G.night&&G.called;
   if(!G.night&&G.wasFinal){G.wasFinal=false;return gameOver('Rescue arrived at dawn. You win!')}
   G.wasFinal=G.final;
-  if(G.night)say('Night has fallen. Guard the windows and door.',5);else{G.day++;spawnScrap();G.felled=[];G.fall=null;syncTrees();say('Dawn. The monster is gone.',5)}}
+  if(G.night)say('Night has fallen. Guard the windows and door.',5);else{G.day++;spawnScrap();G.felled=[];G.hits={};G.fall=null;syncTrees();G.health=Math.min(100,G.health+25);G.wood+=3;say(`You made it to day ${G.day}! You rest (+25 health) and find 3 wood.`,6)}}
  const before=Math.floor(state.time*5);state.time=G.night?(18.7+G.clock/NIGHT*12.3)%24:7+G.clock/DAY*11.7;if(Math.floor(state.time*5)!==before)dirty=true;
  G.fuel=Math.max(0,G.fuel-dt);const inside=inHouse(G.x,G.z);
  G.warm=clamp(G.warm+dt*(inside&&G.fuel>0?4:G.night?(inside?-1.2:-2.2):(inside?-.2:-.35)),0,100);
@@ -1401,11 +1407,18 @@ const UI={heart:'M12 21S3 15 3 8.8C3 5.6 5.4 3.5 8 3.5c1.7 0 3.2 1 4 2.400.8-1.4
 const line=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const SUN='M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.500 17.500 19 19M5 19l1.500-1.500M17.500 6.500 19 5',MOON='M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z',PIN='M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21zM12 7.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4';
 let vit=null,phaseSig='';
+function goalText(){
+ if(G.final)return 'Hold out until dawn. Rescue is coming';
+ if(G.called)return 'Get ready for the last night';
+ if(G.parts>=4)return 'Use the radio to call for rescue';
+ if(G.fuel<=15)return 'Feed the fire';
+ if(!G.night&&G.wood<4)return 'Chop wood before dark';
+ return `Find radio parts at night: ${G.parts||0} of 4`;}
 function drawStatus(){
  if(!vit){vit=[['Health','heart','#ff6b5e'],['Warmth','warm','#ffab45'],['Food','food','#9fd36e'],['Water','drop','#5fc2ff']].map(([n,i,c])=>{const e=document.createElement('div');e.className='v';e.style.setProperty('--c',c);e.setAttribute('role','meter');e.setAttribute('aria-label',n);e.innerHTML=`<div class="ring"><span><svg viewBox="0 0 24 24"><path d="${UI[i]}"/></svg></span></div><b class="n"></b>`;return e});$('bars').replaceChildren(...vit)}
  [G.health,G.warm,G.food,G.water].forEach((v,i)=>{const e=vit[i],p=clamp(v,0,100),t=String(Math.ceil(p));e.firstChild.style.setProperty('--p',p+'%');if(e.lastChild.textContent!==t){e.lastChild.textContent=t;e.setAttribute('aria-valuenow',t)}e.classList.toggle('low',p<25)});
  const len=G.night?NIGHT:DAY,left=Math.max(0,Math.ceil(len-G.clock)),fire=Math.ceil(G.fuel),hint=scrapHint().replace(' \u00b7 Scrap ','');
- const h=`<div class="chip${G.night?' night':''}"><span class="dayring" style="--p:${Math.round(G.clock/len*100)}%">${line(G.night?MOON:SUN)}</span>${G.night?'Night':'Day'} ${G.day}<small>${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</small></div><div class="chip${fire<=15?' alert':''}">${line(UI.warm)}${fire>0?fire+'s':'OUT'}</div>${hint?`<div class="chip">${line(PIN)}${hint}<small>scrap</small></div>`:''}`;
+ const h=`<div class="chip${G.night?' night':''}"><span class="dayring" style="--p:${Math.round(G.clock/len*100)}%">${line(G.night?MOON:SUN)}</span>${G.night?'Night':'Day'} ${G.day}<small>${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</small></div><div class="chip${fire<=15?' alert':''}">${line(UI.warm)}${fire>0?fire+'s':'OUT'}</div>${hint?`<div class="chip">${line(PIN)}${hint}<small>scrap</small></div>`:''}<div class="chip">${goalText()}</div>`;
  if(h!==phaseSig){phaseSig=h;$('phase').innerHTML=h}}
 const ACT=[[/scope|SHOOT/,'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 1v6M12 17v6M1 12h6M17 12h6'],[/STAB/,'M4 20 15 9M14 5l6-2-2 6-4-4z'],[/torch|fire/i,UI.warm],[/^Fix/,'M14 4l6 6-3 3-6-6zM11 10l-8 8 3 3 8-8'],[/door/,'M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14.500 12h.01'],[/Chop/,'M4 20 14 8M12 5c3-3 7-2 9 1l-4 6c-1-2-3-3-6-3z'],[/Cook|Boil|Kitchen/,'M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM9 3v3M15 3v3'],[/meat|scrap|Take/,'M12 3v12M7 10l5 5 5-5M4 20h16'],[/workbench/,'M3 8h18M5 8v12M19 8v12M8 8l2-4h4l2 4'],[/bucket|Pour|water/i,UI.drop],[/Cast|Fish/,'M6 3v11a5 5 0 0 0 10 0v-3l-3 3']];
 function actFace(b,label){const m=label.match(/^(.*?)(?: \((.*)\))?$/),d=(ACT.find(a=>a[0].test(label))||[0,'M5 12h14M13 6l6 6-6 6'])[1];b.innerHTML=`<span class="ai">${line(d)}</span><span>${m[1]}</span>${m[2]?`<span class="cost">${m[2]}</span>`:''}`;b.setAttribute('aria-label',label)}
@@ -1538,10 +1551,13 @@ addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&G.on)toggleBag()})
 const SKINC=[.93,.66,.5],SLEEVE=[.62,.17,.13],STEEL=[.76,.8,.86],EDGE=[.9,.93,.97],CORK=[.83,.62,.38],IRON=[.2,.21,.23];
 function chain(m,pts,r,col,mat=PLAIN){for(let i=0;i<pts.length-1;i++){m.tube(pts[i],pts[i+1],r*(1-i*.08),r*(1-(i+1)*.08),mat,col,8,false);m.rock(pts[i+1],r*(1-(i+1)*.08),r*(1-(i+1)*.08),r*(1-(i+1)*.08),col,mat,5)}}
 // a right hand closed round a grip that runs along +Y through the origin
+function digits(m,R,c){
+ for(let k=0;k<4;k++){const y=.033-k*.022,len=[1,1.08,1.02,.82][k]*2*R*.545;let x=R,z=0;m.rock([x,y,.004],.013,.012,.014,SKINC,PLAIN,8);
+  for(let j=0;j<3;j++){const t=c*(.575+1.15*j),nx=x-Math.sin(t)*len*(1-j*.1),nz=z-Math.cos(t)*len*(1-j*.1);chain(m,[[x,y,z],[nx,y,nz]],.012-j*.0013,SKINC);x=nx;z=nz}}
+ const T=[[[R,.012,.03],[R+.008,.045,.008],[R+.01,.07,-.016]],[[R,.012,.03],[.008,.038,R+.012],[-R*.8,.047,R*.55]]],p=T[0].map((v,i)=>mix3(v,T[1][i],c));
+ chain(m,[p[0],p[1]],.0145,SKINC);chain(m,[p[1],p[2]],.012,SKINC)}
 function fist(m,g,arm=true){const R=g+.012;
- for(let k=0;k<4;k++){const y=.033-k*.022,pt=a=>[Math.cos(a)*R,y,-Math.sin(a)*R];chain(m,[pt(0),pt(1.15),pt(2.3),pt(3.35)],.0115,SKINC)}
- m.rock([R+.006,-.001,.012],.024,.05,.033,SKINC,PLAIN,8);
- chain(m,[[R,.012,.03],[.008,.038,R+.012],[-R*.8,.047,R*.55]],.0135,SKINC);
+ digits(m,R,1);
  if(!arm)return;
  m.tube([R+.004,-.022,.028],[.075,-.085,.11],.029,.034,PLAIN,SKINC,10,false);
  m.tube([.075,-.085,.11],[.2,-.27,.33],.046,.066,CLOTH,SLEEVE,12,false);m.tube([.068,-.075,.096],[.086,-.102,.132],.05,.05,CLOTH,[.45,.12,.1],12,false)}
@@ -1882,14 +1898,14 @@ function start(_,saved){
  const pt=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,pt);
  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
 
- function bareHand(flip){const m=new Mesh();fist(m,.016,false);if(flip)for(let i=0;i<m.v.length;i+=12){m.v[i]=-m.v[i];m.v[i+3]=-m.v[i+3]}return m.upload()}
+ function bareHand(flip,c){const m=new Mesh();digits(m,.028,c);m.rock([.034,-.001,.012],.024,.05,.033,SKINC,PLAIN,8);if(flip)for(let i=0;i<m.v.length;i+=12){m.v[i]=-m.v[i];m.v[i+3]=-m.v[i+3]}return m.upload()}
  function vrHands(time){
-  if(!GM.hands.emptyR){GM.hands.emptyR=bareHand(false);GM.hands.emptyL=bareHand(true)}
+  if(!GM.hands.curl)GM.hands.curl={right:[0,1,2,3,4].map(i=>bareHand(false,i/4)),left:[0,1,2,3,4].map(i=>bareHand(true,i/4))};
   const k=held(),sw=G.swing>0?Math.sin((1-G.swing/.5)*Math.PI):0;
   for(const side of['left','right']){const h=XR.hands[side];if(!h)continue;
    const grip=mmul(XR.rig,h.grip),ray=mmul(XR.rig,h.ray),pos=[grip[12],grip[13],grip[14]];
    const at=m=>{const o=new Float32Array(m);o[12]=pos[0];o[13]=pos[1];o[14]=pos[2];return o};
-   let mesh=GM.hands[side==='left'?'emptyL':'emptyR'],world=mmul(grip,xf(0,0,0,-Math.PI/2)),wr=[side==='left'?-.032:.032,-.022,.028];
+   let mesh=GM.hands.curl[side][Math.round(((XR.sq||{})[side]||0)*4)],world=mmul(grip,xf(0,0,0,-Math.PI/2)),wr=[side==='left'?-.032:.032,-.022,.028];
    if(side==='right'&&k){mesh=GM.hands[k];wr=[.036,-.022,.028];
     if(k==='rifle'){world=mmul(at(ray),xf(0,.05,-.04+sw*.05,sw*.2));wr=[.02,-.05,.06]}
     else if(k==='bucket'){mesh=GM.hands[G.full?'bucketFull':'bucket'];world=xf(pos[0],pos[1],pos[2],0,Math.atan2(ray[8],ray[10]),0);wr=[.022,.025,.028]}
@@ -1914,10 +1930,40 @@ function start(_,saved){
   else q=[...$('acts').children];
   return q.filter(b=>b&&!b.hidden&&!b.disabled)}
  const label=b=>(b.getAttribute('aria-label')||b.textContent).replace(/\s+/g,' ').trim().slice(0,46);
+ function buzz(g,v,ms){try{g.hapticActuators[0].pulse(v,ms)}catch(e){}}
+ function vrMotion(pose,pad,play){
+  G.vr=true;const now=performance.now(),dt=Math.min(.05,(now-(XR.t0||now))/1000)||.016;XR.t0=now;XR.head=pose.transform.position;
+  XR.sq={};for(const k in pad){const b=pad[k].buttons[1];XR.sq[k]=b?b.value:0}
+  const P={};for(const k in XR.hands){const m=XR.hands[k].grip;P[k]=[m[12],m[13],m[14]]}
+  const old=XR.last3||{},vel=k=>P[k]&&old[k]?P[k].map((v,i)=>(v-old[k][i])/dt):[0,0,0];XR.last3=P;
+  if(!play||!G.on||G.paused||!P.right||!P.left)return;
+  const gap=Math.hypot(...P.left.map((v,i)=>v-P.right[i])),v=vel('right'),sp=Math.hypot(...v),c=G.cast;
+  if(sp<.6)XR.ready=true;
+  if(held()==='axe'&&XR.ready&&sp>1.5){const i=treeAhead();if(i>=0){XR.ready=false;
+    if(XR.sq.right>.5&&XR.sq.left>.5&&gap<.5){chopHit(i,sp>2.8?2:1);buzz(pad.right,1,90);buzz(pad.left,1,90)}else say('Grip the axe with both hands.',2)}}
+  if(!c)return;
+  if(!c.hooked){if(c.bite>0){if(Math.random()<dt*8)buzz(pad.right,.5,60);if(v[1]>1){c.hooked=true;c.prog=0;c.ten=0;c.age=1;c.x0=c.bx;buzz(pad.right,1,200);say('Hooked! Squeeze and circle your left hand to reel.',4)}}return}
+  c.clock=(c.clock||0)+dt;const surge=Math.sin(c.clock*1.9)>.45,lv=vel('left'),rel=Math.hypot(...lv.map((n,i)=>n-v[i])),reeling=XR.sq.left>.5&&gap<.6&&rel>.25;
+  if(surge)buzz(pad.right,.8,40);
+  if(reeling)c.prog+=Math.min(rel,1.5)*dt*.22;else c.prog=Math.max(0,c.prog-dt*(surge?.08:.02));
+  c.ten=Math.max(0,c.ten+dt*(surge&&reeling?.8:-.5));c.bx=mix(c.x0,G.x-1,Math.min(1,c.prog));
+  if((XR.tip=(XR.tip||0)-dt)<0){XR.tip=.5;say(surge?'It is pulling! STOP reeling':`Reel! ${Math.min(99,Math.round(c.prog*100))}%  Line strain ${Math.round(c.ten*100)}%`,1)}
+  if(c.ten>=1){G.cast=null;say('The line snapped!');fishUI()}else if(c.prog>=1){c.need=0;c.bite=1;reel()}}
+ function vrWatch(proj,eyeInv){
+  const h=XR.hands.left;if(!h||!G.on||!$('card').hidden)return;
+  if(!XR.wc){XR.wc=document.createElement('canvas');XR.wc.width=XR.wc.height=256;XR.wt=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,XR.wt);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)}
+  const M=mmul(h.grip,new Float32Array([0,0,-.095,0,0,-.095,0,0,-1,0,0,0,-.055,0,.09,1])),e=XR.head;
+  if(e&&M[8]*(e.x-M[12])+M[9]*(e.y-M[13])+M[10]*(e.z-M[14])<0)return;
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,XR.wt);
+  const vals=[['Health',G.health,'#ff6b5e'],['Warmth',G.warm,'#ffab45'],['Food',G.food,'#9fd36e'],['Water',G.water,'#5fc2ff']],sig=vals.map(b=>Math.ceil(b[1])).join();
+  if(sig!==XR.ws){XR.ws=sig;const g=XR.wc.getContext('2d');g.clearRect(0,0,256,256);g.fillStyle='#14100c';g.beginPath();g.arc(128,128,126,0,7);g.fill();g.font='600 22px system-ui';
+   vals.forEach(([n,v,col],i)=>{const y=52+i*44;g.fillStyle=col;g.fillText(n,40,y+14);g.fillStyle='#3a332b';g.fillRect(126,y,90,16);g.fillStyle=col;g.fillRect(126,y,.9*clamp(v,0,100),16)});
+   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,XR.wc);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)}
+  use(HP,{uVP:mmul(proj,mmul(eyeInv,M)),uA:0});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
  function vrPanel(){
   XR.items=vrItems();XR.sel=Math.min(XR.sel,Math.max(0,XR.items.length-1));
   const menu=!$('card').hidden,list=menu||!$('bench').hidden||!$('inventory').hidden;
-  const bars=G.on&&!menu?[['Health',G.health,'#e2493a'],['Warmth',G.warm,'#e8a85a'],['Food',G.food,'#8fbf5a'],['Water',G.water,'#5aa9e0']]:[];
+  const bars=0?[['Health',G.health,'#e2493a'],['Warmth',G.warm,'#e8a85a'],['Food',G.food,'#8fbf5a'],['Water',G.water,'#5aa9e0']]:[];
   const lines=[];if(menu)lines.push('The Woodwalker',$('msg').textContent);
   else if(G.on){lines.push(`Day ${G.day}  ${G.night?'Night':'Daytime'}   Wood ${G.wood}   Fire ${Math.ceil(G.fuel||0)}s${G.rifle?'   Rounds '+G.ammo:''}`);
    if(G.msgT>0)lines.push(G.msg);if(G.busy)lines.push(G.busy.label+' '+Math.round((1-G.busy.t/G.busy.dur)*100)+'%');
@@ -1936,6 +1982,7 @@ function start(_,saved){
   const M=new Float32Array([1.6,0,0,0,0,1.2,0,0,0,0,1,0,0,XR.big?-.05:-1.05,-1.6,1]);
   gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   use(HP,{uVP:mmul(proj,mmul(head,M)),uA:0});gl.bindVertexArray(emptyVAO);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,pt);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  vrWatch(proj,eyeInv);
   const h=XR.hands.right;
   if(h&&G.on&&held()==='rifle'&&$('card').hidden){ /* aiming dot */
    const m=h.ray,q=[m[12]-m[8]*10,m[13]-m[9]*10,m[14]-m[10]*10],M2=mmul(proj,eyeInv),c=[0,1,3].map(r=>M2[r]*q[0]+M2[4+r]*q[1]+M2[8+r]*q[2]+M2[12+r]);
@@ -1949,6 +1996,7 @@ function start(_,saved){
   if(mode!==XR.mode){XR.mode=mode;XR.sel=0;if(mode==='home'){lyaw=Math.atan2(3.6-.9,15.8-1);XR.last=NaN}}
   if(lyaw!==XR.last)XR.turn=lyaw-hy;
   const pad={};for(const src of XR.s.inputSources)if(src.gamepad)pad[src.handedness]=src.gamepad;
+  vrMotion(pose,pad,mode==='play'&&$('bench').hidden&&$('inventory').hidden);
   const L=pad.left,R=pad.right,ax=(g,i)=>g&&Math.abs(g.axes[i]||0)>.18?g.axes[i]:0;
   const hit=(n,g,i)=>{const d=!!(g&&g.buttons[i]&&g.buttons[i].pressed),was=XR.prev[n];XR.prev[n]=d;return d&&!was};
   const menuLike=mode!=='play'||!$('bench').hidden||!$('inventory').hidden;
@@ -1960,7 +2008,7 @@ function start(_,saved){
   const press=()=>{const b=vrItems()[XR.sel];if(b)b.click()};
   const trig=hit('rt',R,0),a=hit('a',R,4),b=hit('b',R,5),men=hit('x',L,4)|hit('y',L,5);
   if(a)press();
-  if(trig){if(G.on&&G.cast&&mode==='play')reel();
+  if(trig){if(G.on&&G.cast&&mode==='play'){}
    else if(G.on&&mode==='play'&&held()==='rifle'&&!menuLike){const sc=G.scope,y=lyaw,p=lpitch,h=XR.hands.right;if(h){lyaw=XR.turn+Math.atan2(h.ray[8],h.ray[10]);lpitch=Math.asin(Math.max(-1,Math.min(1,-h.ray[9])))}G.scope=true;shoot();G.scope=sc;lyaw=y;lpitch=p}
    else press()}
   if(b&&mode==='play'){$('bench').hidden=true;toggleBag();XR.sel=0}
@@ -1971,7 +2019,7 @@ function start(_,saved){
   try{const s=await navigator.xr.requestSession('immersive-vr');await gl.makeXRCompatible();
    s.updateRenderState({baseLayer:new XRWebGLLayer(s,gl,{antialias:false,framebufferScaleFactor:.8})});
    XR.ref=await s.requestReferenceSpace('local');XR.last=NaN;XR.mode='';XR.sig='';G.scope=false;XR.s=s;vrBtn.hidden=true;
-   s.addEventListener('end',()=>{XR.s=null;XR.sig='';stick[0]=stick[1]=0;vrBtn.hidden=false;if(G.on&&$('card').hidden)$('menuBtn').click();last=performance.now();requestAnimationFrame(frame)});
+   s.addEventListener('end',()=>{G.vr=false;XR.s=null;XR.sig='';stick[0]=stick[1]=0;vrBtn.hidden=false;if(G.on&&$('card').hidden)$('menuBtn').click();last=performance.now();requestAnimationFrame(frame)});
    s.requestAnimationFrame(frame)}catch(e){console.error(e)}
  }
  const vrBtn=document.createElement('button');vrBtn.textContent='Enter VR';vrBtn.hidden=true;
