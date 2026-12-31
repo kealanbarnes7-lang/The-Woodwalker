@@ -1549,9 +1549,12 @@ addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&G.on)toggleBag()})
 
 /* ---------- models: hands, tools, furniture ---------- */
 const SKINC=[.93,.66,.5],SLEEVE=[.62,.17,.13],STEEL=[.76,.8,.86],EDGE=[.9,.93,.97],CORK=[.83,.62,.38],IRON=[.2,.21,.23];
-function chain(m,pts,r,col,mat=PLAIN){for(let i=0;i<pts.length-1;i++){m.tube(pts[i],pts[i+1],r*(1-i*.08),r*(1-(i+1)*.08),mat,col,8,false);m.rock(pts[i+1],r*(1-(i+1)*.08),r*(1-(i+1)*.08),r*(1-(i+1)*.08),col,mat,5)}}
+function chain(m,pts,r,col,mat=PLAIN){for(let i=0;i<pts.length-1;i++){m.tube(pts[i],pts[i+1],r*(1-i*.08),r*(1-(i+1)*.08),mat,col,12,false);m.rock(pts[i+1],r*(1-(i+1)*.08),r*(1-(i+1)*.08),r*(1-(i+1)*.08),col,mat,9)}}
 // a right hand closed round a grip that runs along +Y through the origin
 function digits(m,R,c){
+ const W=[R+.004,-.022,.03];m.rock(W,.024,.028,.022,SKINC,PLAIN,12);
+ for(let k=0;k<4;k++){const K=[R,.033-k*.022,.002];m.tube(W,K,.019,.0128,PLAIN,SKINC,12,false);if(k)m.tube([R,K[1]+.022,.002],K,.011,.011,PLAIN,SKINC,8,false)}
+ m.tube(W,[R,.012,.03],.021,.015,PLAIN,SKINC,12,false);
  for(let k=0;k<4;k++){const y=.033-k*.022,len=[1,1.08,1.02,.82][k]*2*R*.545;let x=R,z=0;m.rock([x,y,.004],.013,.012,.014,SKINC,PLAIN,8);
   for(let j=0;j<3;j++){const t=c*(.575+1.15*j),nx=x-Math.sin(t)*len*(1-j*.1),nz=z-Math.cos(t)*len*(1-j*.1);chain(m,[[x,y,z],[nx,y,nz]],.012-j*.0013,SKINC);x=nx;z=nz}}
  const T=[[[R,.012,.03],[R+.008,.045,.008],[R+.01,.07,-.016]],[[R,.012,.03],[.008,.038,R+.012],[-R*.8,.047,R*.55]]],p=T[0].map((v,i)=>mix3(v,T[1][i],c));
@@ -1870,7 +1873,7 @@ function start(_,saved){
   if(state.weather)parts(0,state.season===2?5000:2600);
   gl.depthMask(true);gl.disable(gl.BLEND);
   if(G.on&&!grabbed()&&!(G.alt>.05)){use(P,lit);set({uVP:vp,uClip:-50,uKind:0,uEye:eye});drawBody(GM,draw,!!out);set({uModel:I})}
-  if(out){if(G.on&&!grabbed()){use(P,lit);set({uVP:vp,uClip:-50,uKind:0,uEye:eye});vrHands(time);set({uModel:I})}}
+  if(out){if(G.on&&!grabbed()){use(P,lit);set({uVP:vp,uClip:-50,uKind:0,uEye:eye});if(!XR.noHands)vrHands(time);set({uModel:I})}}
   else if(G.on&&held()&&!G.scope){gl.clear(gl.DEPTH_BUFFER_BIT);use(P,lit);set({uVP:vp,uClip:-50,uKind:0,uEye:eye});drawHands(GM,view,draw,time);set({uModel:I})}
   gl.disable(gl.DEPTH_TEST);
   const pass=(p,dst,src,vals)=>{const d=dst||out;gl.bindFramebuffer(gl.FRAMEBUFFER,d?d.f:null);gl.viewport(d&&d.x||0,d&&d.y||0,d?d.w:canvas.width,d?d.h:canvas.height);use(p,vals);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src.t);set({uA:0});gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3)};
@@ -1886,6 +1889,8 @@ function start(_,saved){
   if(!xrf){renderEye(view,proj,eye,null);requestAnimationFrame(frame);return}
   const layer=XR.s.renderState.baseLayer;vrPanel();
   const rig=XR.rig=mmul(xf(eye[0],eye[1],eye[2]),xf(0,0,0,0,XR.turn,0));
+  if(XR.aim){if(!XR.sf){XR.sf=gl.createFramebuffer();XR.st=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,XR.st);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,768,768,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.bindFramebuffer(gl.FRAMEBUFFER,XR.sf);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,XR.st,0)}
+   const c=mmul(mmul(rig,XR.lens),xf(0,0,-.7));XR.noHands=true;renderEye(inv(c),persp(.14,1,.3,300),[c[12],c[13],c[14]],{f:XR.sf,x:0,y:0,w:768,h:768});XR.noHands=false}
   for(const v of pose.views){const q=layer.getViewport(v);if(!q.width)continue;resize(q.width,q.height);
    const world=mmul(rig,v.transform.matrix);
    renderEye(inv(world),v.projectionMatrix,[world[12],world[13],world[14]],{f:layer.framebuffer,x:q.x,y:q.y,w:q.width,h:q.height},p=>vrDraw(p,mmul(inv(v.transform.matrix),pose.transform.matrix),inv(v.transform.matrix)))}
@@ -1898,11 +1903,11 @@ function start(_,saved){
  const pt=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,pt);
  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
 
- function bareHand(flip,c){const m=new Mesh();digits(m,.028,c);m.rock([.034,-.001,.012],.024,.05,.033,SKINC,PLAIN,8);if(flip)for(let i=0;i<m.v.length;i+=12){m.v[i]=-m.v[i];m.v[i+3]=-m.v[i+3]}return m.upload()}
+ function bareHand(flip,c){const m=new Mesh();digits(m,.028,c);if(flip)for(let i=0;i<m.v.length;i+=12){m.v[i]=-m.v[i];m.v[i+3]=-m.v[i+3]}return m.upload()}
  function vrHands(time){
   if(!GM.hands.curl)GM.hands.curl={right:[0,1,2,3,4].map(i=>bareHand(false,i/4)),left:[0,1,2,3,4].map(i=>bareHand(true,i/4))};
   const k=held(),sw=G.swing>0?Math.sin((1-G.swing/.5)*Math.PI):0;
-  for(const side of['left','right']){const h=XR.hands[side];if(!h)continue;
+  let item=null;for(const side of['right','left']){const h=XR.hands[side];if(!h)continue;
    const grip=mmul(XR.rig,h.grip),ray=mmul(XR.rig,h.ray),pos=[grip[12],grip[13],grip[14]];
    const at=m=>{const o=new Float32Array(m);o[12]=pos[0];o[13]=pos[1];o[14]=pos[2];return o};
    let mesh=GM.hands.curl[side][Math.round(((XR.sq||{})[side]||0)*4)],world=mmul(grip,xf(0,0,0,-Math.PI/2)),wr=[side==='left'?-.032:.032,-.022,.028];
@@ -1914,10 +1919,12 @@ function start(_,saved){
      if(k==='axe'&&G.busy&&G.busy.chop!=null){const u=(G.busy.dur-G.busy.t)%1;a=u<.55?mix(0,.85,sm(0,.55,u)):u<.72?mix(.85,-1.05,(u-.55)/.17):mix(-1.05,0,sm(.72,1,u))}
      const c=G.cast;if(k==='rod'&&c)a=(c.age<.6?Math.sin(c.age/.6*Math.PI)*.8:0)+(c.bite>0?Math.sin(time*24)*.06+.22:0);
      world=mmul(grip,xf(0,0,0,-Math.PI/2+a))}}
+   if(side==='right'&&k)item=world;
+   if(side==='left'&&item&&XR.clip&&!(G.cast&&G.cast.hooked)){mesh=GM.hands.curl.left[4];wr=[-.032,-.022,.028];world=mmul(item,k==='rifle'?xf(0,-.02,-.24,-Math.PI/2):k==='bucket'?xf(-.07,0,0):xf(0,k==='spear'?.25:-.09,0))}
    set({uModel:world});draw(mesh);
    const wrist=xform(world,wr),elbow=[wrist[0]+ray[8]*.13,wrist[1]+ray[9]*.13-.035,wrist[2]+ray[10]*.13];
    {const F_=along(elbow,wrist);for(const i of[0,1,2,4,5,6])F_[i]*=.62;set({uModel:F_})}draw(GM.fore);
-   set({uModel:new Float32Array([.035,0,0,0,0,.035,0,0,0,0,.035,0,wrist[0],wrist[1],wrist[2],1])});draw(GM.wrist);
+   set({uModel:new Float32Array([.027,0,0,0,0,.027,0,0,0,0,.027,0,wrist[0],wrist[1],wrist[2],1])});draw(GM.wrist);
    if(side==='right'&&k==='rod'&&G.cast){const c=G.cast,tip=xform(world,ROD_TIP),end=[c.bx,WATER+(c.bite>0?-.02:.1+Math.sin(time*2)*.015),c.bz],t=Math.min(1,c.age/.6),bob=mix3(tip,end,t),mid=mix3(tip,bob,.5);mid[1]-=c.bite>0?0:.22*t;
     set({uModel:along(tip,mid)});draw(GM.line);set({uModel:along(mid,bob)});draw(GM.line)}}}
  const shown=e=>e.checkVisibility?e.checkVisibility():!!e.offsetParent;
@@ -1936,6 +1943,10 @@ function start(_,saved){
   XR.sq={};for(const k in pad){const b=pad[k].buttons[1];XR.sq[k]=b?b.value:0}
   const P={};for(const k in XR.hands){const m=XR.hands[k].grip;P[k]=[m[12],m[13],m[14]]}
   const old=XR.last3||{},vel=k=>P[k]&&old[k]?P[k].map((v,i)=>(v-old[k][i])/dt):[0,0,0];XR.last3=P;
+  XR.clip=!!(P.left&&P.right&&held()&&XR.sq.left>.5&&Math.hypot(...P.left.map((v,i)=>v-P.right[i]))<.45);
+  XR.aim=false;const rr_=XR.hands.right;if(rr_&&play&&held()==='rifle'){const A=new Float32Array(rr_.ray);A.set(rr_.grip.slice(12,15),12);XR.lens=mmul(A,xf(0,.09,.06));const e=pose.transform.position;XR.aim=Math.hypot(XR.lens[12]-e.x,XR.lens[13]-e.y,XR.lens[14]-e.z)<.3}
+  const T=mmul(pose.transform.matrix,new Float32Array([1.2,0,0,0,0,.9,0,0,0,0,1,0,XR.big?0:0,XR.big?-.05:-.62,-1.5,1]));
+  XR.pm=XR.pm?XR.pm.map((v,i)=>v+(T[i]-v)*Math.min(1,dt*4)):new Float32Array(T);
   if(!play||!G.on||G.paused||!P.right||!P.left)return;
   const gap=Math.hypot(...P.left.map((v,i)=>v-P.right[i])),v=vel('right'),sp=Math.hypot(...v),c=G.cast;
   if(sp<.6)XR.ready=true;
@@ -1960,6 +1971,10 @@ function start(_,saved){
    vals.forEach(([n,v,col],i)=>{const y=52+i*44;g.fillStyle=col;g.fillText(n,40,y+14);g.fillStyle='#3a332b';g.fillRect(126,y,90,16);g.fillStyle=col;g.fillRect(126,y,.9*clamp(v,0,100),16)});
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,XR.wc);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)}
   use(HP,{uVP:mmul(proj,mmul(eyeInv,M)),uA:0});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+ function vrScope(proj,eyeInv){
+  if(!XR.aim||!XR.sf)return;
+  if(!XR.sp)XR.sp=prog(HEAD+`uniform mat4 uVP;out vec2 v;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);v=q;gl_Position=uVP*vec4(q-.5,0,1);}`,HEAD+`uniform sampler2D uA;in vec2 v;out vec4 o;void main(){vec2 d=v-.5;float r=length(d);if(r>.5)discard;vec3 c=texture(uA,v).rgb;if(r>.46||min(abs(d.x),abs(d.y))<.0025)c=vec3(.02);if(r<.008)c=vec3(1,.1,.05);o=vec4(c,1);}`);
+  use(XR.sp,{uVP:mmul(proj,mmul(eyeInv,mmul(XR.lens,new Float32Array([.11,0,0,0,0,.11,0,0,0,0,1,0,0,0,0,1])))),uA:0});gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,XR.st);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
  function vrPanel(){
   XR.items=vrItems();XR.sel=Math.min(XR.sel,Math.max(0,XR.items.length-1));
   const menu=!$('card').hidden,list=menu||!$('bench').hidden||!$('inventory').hidden;
@@ -1972,19 +1987,19 @@ function start(_,saved){
   const sig=JSON.stringify([lines,rows,list,bars.map(b=>Math.round(b[1]))]);if(sig===XR.sig)return;XR.sig=sig;XR.big=list;
   cx.clearRect(0,0,1024,768);cx.textAlign='center';cx.textBaseline='middle';
   const box=(x,y,w,h,c)=>{cx.fillStyle=c;cx.beginPath();cx.roundRect(x,y,w,h,18);cx.fill()};
-  let y=20;for(const t of lines){if(!t)continue;cx.font='600 34px system-ui';box(62,y,900,52,'rgba(10,8,6,.7)');cx.fillStyle='#fff1da';cx.fillText(t,512,y+27,880);y+=58}
-  bars.forEach(([n,v,c],i)=>{const x=62+i*230;box(x,y,210,44,'rgba(10,8,6,.7)');box(x,y,Math.max(36,2.1*Math.max(0,Math.min(100,v))),44,c);cx.font='700 24px system-ui';cx.fillStyle='#fff';cx.fillText(n,x+105,y+23)});
-  if(bars.length)y+=56;
-  for(const[t,on]of rows){box(212,y,600,58,on?'#e8a85a':'rgba(10,8,6,.75)');cx.font='600 30px system-ui';cx.fillStyle=on?'#201408':'#fff1da';cx.fillText(t,512,y+30,580);y+=66}
+  const L_=lines.filter(Boolean),H_=L_.length*52+rows.length*68+40;let y=20;
+  if(H_>40){box(132,y,760,H_,'rgba(18,22,20,.86)');y+=20}
+  L_.forEach((t,i)=>{cx.font=i?'500 30px system-ui':'600 34px Georgia,serif';cx.fillStyle=i?'#d9d4c7':'#ffd9a0';cx.fillText(t,512,y+24,710);y+=52});
+  for(const[t,on]of rows){box(172,y,680,58,on?'#ffd9a0':'rgba(255,255,255,.07)');cx.font='600 30px system-ui';cx.fillStyle=on?'#1b140a':'#f1ece0';cx.fillText(t,512,y+30,640);y+=68}
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,pt);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)}
  function vrDraw(proj,head,eyeInv){
   const M=new Float32Array([1.6,0,0,0,0,1.2,0,0,0,0,1,0,0,XR.big?-.05:-1.05,-1.6,1]);
   gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  use(HP,{uVP:mmul(proj,mmul(head,M)),uA:0});gl.bindVertexArray(emptyVAO);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,pt);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  vrWatch(proj,eyeInv);
+  use(HP,{uVP:XR.pm?mmul(proj,mmul(eyeInv,XR.pm)):mmul(proj,mmul(head,M)),uA:0});gl.bindVertexArray(emptyVAO);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,pt);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  vrWatch(proj,eyeInv);vrScope(proj,eyeInv);
   const h=XR.hands.right;
-  if(h&&G.on&&held()==='rifle'&&$('card').hidden){ /* aiming dot */
+  if(h&&!XR.aim&&G.on&&held()==='rifle'&&$('card').hidden){ /* aiming dot */
    const m=h.ray,q=[m[12]-m[8]*10,m[13]-m[9]*10,m[14]-m[10]*10],M2=mmul(proj,eyeInv),c=[0,1,3].map(r=>M2[r]*q[0]+M2[4+r]*q[1]+M2[8+r]*q[2]+M2[12+r]);
    if(c[2]>0){const v=gl.getParameter(gl.VIEWPORT),px=v[0]+(c[0]/c[2]*.5+.5)*v[2],py=v[1]+(c[1]/c[2]*.5+.5)*v[3];
     gl.enable(gl.SCISSOR_TEST);gl.scissor(px-3,py-3,6,6);gl.clearColor(1,.15,.1,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.clearColor(0,0,0,0);gl.disable(gl.SCISSOR_TEST)}}
